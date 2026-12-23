@@ -64,7 +64,8 @@ export function AppShell({ userEmail, isDemoUser = false, children }: AppShellPr
 
   async function handleLogout() {
     const supabase = createClient()
-    await supabase.auth.signOut()
+    // The demo account is shared, so a visitor only ends their own session.
+    await supabase.auth.signOut(isDemoUser ? { scope: 'local' } : undefined)
     router.push('/login')
   }
 

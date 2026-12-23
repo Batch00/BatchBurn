@@ -174,7 +174,8 @@ export function SettingsClient({
 
   async function signOut() {
     const supabase = createClient()
-    await supabase.auth.signOut()
+    // The demo account is shared, so a visitor only ends their own session.
+    await supabase.auth.signOut(isDemoUser ? { scope: 'local' } : undefined)
     router.push('/login')
   }
 

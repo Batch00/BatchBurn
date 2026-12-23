@@ -56,6 +56,7 @@ All three apps share the same Supabase project.
                            notice, primary shoe, danger zone
 /app/api/import/garmin   → Garmin CSV import (session auth or 
                            x-batchburn-sync-key header)
+/app/api/demo-login      → server-side demo sign-in (POST, same origin only)
 /app/auth/callback       → Supabase PKCE callback
 /components/ui           → shadcn base components
 /components/charts       → Recharts wrappers
@@ -73,10 +74,11 @@ All three apps share the same Supabase project.
 /lib/supabase/admin.ts   → service role client, bypasses RLS, server only
 /lib/actions.ts          → revalidateAll() server action
 /lib/utils/pace.ts       → formatPace(seconds), formatDuration(seconds)
-/middleware.ts           → protects app routes, allows /login and 
+/middleware.ts           → protects app routes, allows /login, /api/demo-login and
                            /auth/callback through
 /supabase/migrations     → schema migration SQL files
 /scripts/garmin-sync     → automated Garmin sync (Playwright + Task Scheduler)
+/scripts/check-demo-readonly.mjs → confirms the database refuses demo writes
 /public/manifest.json    → PWA manifest (theme: #C41230)
 /public/icons            → PWA icons (192, 512) — crimson flame
 /public/favicon.ico      → crimson flame favicon
@@ -148,11 +150,24 @@ scripts/garmin-sync/.env (local only, gitignored):
 ## Auth & Access Control
 - Supabase Auth (email/password), no self-signup; access is by request at 
   batch-apps.com
-- Demo: demo@batchburn.app — read-only, shows amber banner
-- Demo restrictions: no log, no edit/delete, no add, no settings changes
+- Demo: demo@batchburn.app, read-only, shows amber banner
+- Demo sign-in: the login button calls POST /api/demo-login, which signs in
+  the demo user with a token generated on the server. Never put a demo
+  password in the code. The route needs SUPABASE_SERVICE_ROLE_KEY, returns 403
+  unless the Origin header matches, and never reads the request body.
+- Demo sign-out uses scope: 'local', because every visitor shares the account
+  and the default scope would end all of their sessions
+- Demo restrictions: no log, no edit/delete, no add, no settings changes, no
+  Garmin import (403 from /api/import/garmin)
+- The database enforces this too: the demo_read_only trigger (function
+  batchburn.demo_block_writes, in demo_read_only.sql) refuses demo writes on
+  all eight user data tables with 42501. Add the trigger to any new table that
+  users can write to, and keep hiding the controls in the UI. To check it, run
+  node --env-file=.env.local scripts/check-demo-readonly.mjs
 - Demo data, including plan routines and sessions, is wiped and re-seeded
   nightly by supabase/functions/reset-demo-batchburn
-- Middleware allows /login and /auth/callback through without auth
+- Middleware allows /login, /auth/callback and /api/demo-login through
+  without auth
 
 ---
 

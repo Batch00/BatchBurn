@@ -89,19 +89,24 @@ function isValidSyncKey(provided: string | null): boolean {
 async function resolveCaller(req: NextRequest) {
   const syncUserId = process.env.GARMIN_SYNC_USER_ID
   if (syncUserId && isValidSyncKey(req.headers.get('x-batchburn-sync-key'))) {
-    return { supabase: createAdminClient(), userId: syncUserId }
+    return { supabase: createAdminClient(), userId: syncUserId, isDemoUser: false }
   }
   const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  return user ? { supabase, userId: user.id } : null
+  return user
+    ? { supabase, userId: user.id, isDemoUser: user.email === 'demo@batchburn.app' }
+    : null
 }
 
 export async function POST(req: NextRequest) {
   const caller = await resolveCaller(req)
   if (!caller) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+  if (caller.isDemoUser) {
+    return NextResponse.json({ error: 'The demo account is read-only.' }, { status: 403 })
   }
   const { supabase, userId } = caller
 

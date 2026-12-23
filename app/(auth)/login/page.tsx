@@ -50,20 +50,16 @@ export default function LoginPage() {
   async function handleDemo() {
     setError(null)
     setDemoLoading(true)
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    const { error } = await supabase.auth.signInWithPassword({
-      email: 'demo@batchburn.app',
-      password: 'demo1234',
-    })
+    const res = await fetch('/api/demo-login', { method: 'POST' }).catch(() => null)
 
-    if (error) {
+    if (!res?.ok) {
       setError('Demo account is unavailable. Please try again later.')
       setDemoLoading(false)
       return
     }
 
-    router.push('/dashboard')
+    // A full page load drops any pages cached for a previously signed-in account.
+    window.location.assign('/dashboard')
   }
 
   return (
